@@ -27,8 +27,10 @@ npm run dev          # → http://localhost:5174
 
 Open the page, click **"Get demo token"** (the standalone backend mints a dev
 JWT), fill in a role + company, generate the prep, then launch the **voice** or
-**video** interview. Voice needs `DEEPGRAM_API_KEY` + `CARTESIA_API_KEY`; video
-needs `TAVUS_API_KEY` — all set on the backend. Text prep works with just OpenAI.
+**video** interview. Voice needs `DEEPGRAM_API_KEY` + `CARTESIA_API_KEY`. Video
+has two providers: **Tavus** (`TAVUS_API_KEY`) or **Anam** (`ANAM_API_KEY`) — the
+"✨ Video (Anam)" button opens an avatar/voice picker first. Text prep works with
+just OpenAI. All keys are set on the backend.
 
 The Vite dev server proxies `/api` (REST **and** WebSocket) to `:8090`, so there
 are no CORS issues.
@@ -45,7 +47,9 @@ frontend/
       api.ts                  configurable REST + WS client
       useVoiceInterview.ts    voice WebSocket + browser audio hook
       VoiceInterviewView.tsx  fullscreen voice overlay  { prepId, onClose, onReady? }
-      TavusInterviewView.tsx  fullscreen video overlay  { prepId, onClose }
+      TavusInterviewView.tsx  fullscreen video overlay (Tavus iframe)  { prepId, onClose }
+      AnamInterviewView.tsx   fullscreen video overlay (Anam WebRTC SDK)  { prepId, onClose, avatarId?, voiceId? }
+      AnamSetupDialog.tsx     avatar/voice picker dialog  { onStart, onClose }
       InterviewPrepPanel.tsx  create → poll → render → launch (reference UI)  { prepId? }
 ```
 
@@ -66,8 +70,9 @@ they only need a `prepId` from a `completed` prep.
 
 ## Peer dependencies (already in package.json)
 
-`react`, `react-dom`, `framer-motion`, `lucide-react`. Styling uses **Tailwind**;
-without it the components still render, just unstyled.
+`react`, `react-dom`, `framer-motion`, `lucide-react`, and **`@anam-ai/js-sdk`**
+(only needed for the Anam video overlay). Styling uses **Tailwind**; without it
+the components still render, just unstyled.
 
 ## Framework notes
 

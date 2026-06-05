@@ -58,7 +58,8 @@ async def health():
         "features": {
             "prep_llm": bool(settings.OPENAI_API_KEY),
             "voice": bool(settings.DEEPGRAM_API_KEY and settings.CARTESIA_API_KEY),
-            "video": bool(settings.TAVUS_API_KEY),
+            "video_tavus": bool(settings.TAVUS_API_KEY),
+            "video_anam": bool(settings.ANAM_API_KEY),
         },
         "auth_disabled": settings.INTERVIEW_AUTH_DISABLED,
         "llm_model": settings.INTERVIEW_LLM_MODEL,

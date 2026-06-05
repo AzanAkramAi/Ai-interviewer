@@ -118,6 +118,28 @@ export interface TavusSession {
     total_questions: number;
 }
 
+export interface AnamSession {
+    /** Short-lived token used to init the @anam-ai/js-sdk client. */
+    session_token: string;
+    expires_in?: number;
+    job_title: string;
+    company: string;
+    total_questions: number;
+}
+
+export interface AnamAvatar {
+    id: string;
+    displayName: string;
+    imageUrl?: string | null;
+}
+
+export interface AnamVoice {
+    id: string;
+    displayName: string;
+    gender?: string | null;
+    country?: string | null;
+}
+
 // ── Endpoints ──────────────────────────────────────────────────────────────────────
 
 export function createInterviewPrep(body: PrepareBody) {
@@ -151,4 +173,26 @@ export function getTavusConversationStatus(conversationId: string) {
     return api<{ ended: boolean; status?: string }>(
         `/interview/tavus-status/${conversationId}`,
     );
+}
+
+/** Mint an Anam session token; the frontend SDK opens the WebRTC stream.
+ *  Optionally override the avatar/voice (from the picker). */
+export function createAnamSession(
+    prepId: string,
+    opts?: { avatarId?: string; voiceId?: string },
+) {
+    return api<AnamSession>(`/interview/${prepId}/anam-session`, {
+        method: "POST",
+        body: { avatar_id: opts?.avatarId, voice_id: opts?.voiceId },
+    });
+}
+
+/** List Anam avatars for the picker (proxied; 503 if Anam isn't configured). */
+export function listAnamAvatars() {
+    return api<{ avatars: AnamAvatar[] }>("/interview/anam/avatars");
+}
+
+/** List Anam voices for the picker (proxied; 503 if Anam isn't configured). */
+export function listAnamVoices() {
+    return api<{ voices: AnamVoice[] }>("/interview/anam/voices");
 }

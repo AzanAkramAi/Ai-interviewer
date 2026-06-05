@@ -21,6 +21,8 @@ import {
 } from "./api";
 import { VoiceInterviewView } from "./VoiceInterviewView";
 import { TavusInterviewView } from "./TavusInterviewView";
+import { AnamInterviewView } from "./AnamInterviewView";
+import { AnamSetupDialog } from "./AnamSetupDialog";
 
 interface Props {
     /** Load an existing prep instead of showing the create form. */
@@ -47,6 +49,9 @@ export function InterviewPrepPanel({ prepId: initialPrepId }: Props) {
     const [activeTab, setActiveTab] = useState<string>("technical_questions");
     const [voiceOpen, setVoiceOpen] = useState(false);
     const [tavusOpen, setTavusOpen] = useState(false);
+    const [anamOpen, setAnamOpen] = useState(false);
+    const [anamPickerOpen, setAnamPickerOpen] = useState(false);
+    const [anamSel, setAnamSel] = useState<{ avatarId?: string; voiceId?: string }>({});
 
     // Form fields
     const [jobTitle, setJobTitle] = useState("");
@@ -187,7 +192,11 @@ export function InterviewPrepPanel({ prepId: initialPrepId }: Props) {
                     </button>
                     <button onClick={() => setTavusOpen(true)}
                         className="px-4 py-2 rounded-xl bg-violet-600 text-white font-semibold hover:bg-violet-700">
-                        🎥 Video interview
+                        🎥 Video (Tavus)
+                    </button>
+                    <button onClick={() => setAnamPickerOpen(true)}
+                        className="px-4 py-2 rounded-xl bg-fuchsia-600 text-white font-semibold hover:bg-fuchsia-700">
+                        ✨ Video (Anam)
                     </button>
                 </div>
             </div>
@@ -230,6 +239,24 @@ export function InterviewPrepPanel({ prepId: initialPrepId }: Props) {
             {/* Overlays */}
             {voiceOpen && <VoiceInterviewView prepId={prep.id} onClose={() => setVoiceOpen(false)} />}
             {tavusOpen && <TavusInterviewView prepId={prep.id} onClose={() => setTavusOpen(false)} />}
+            {anamPickerOpen && (
+                <AnamSetupDialog
+                    onClose={() => setAnamPickerOpen(false)}
+                    onStart={(avatarId, voiceId) => {
+                        setAnamSel({ avatarId, voiceId });
+                        setAnamPickerOpen(false);
+                        setAnamOpen(true);
+                    }}
+                />
+            )}
+            {anamOpen && (
+                <AnamInterviewView
+                    prepId={prep.id}
+                    avatarId={anamSel.avatarId}
+                    voiceId={anamSel.voiceId}
+                    onClose={() => setAnamOpen(false)}
+                />
+            )}
         </div>
     );
 }

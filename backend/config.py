@@ -5,11 +5,17 @@ All values are read from environment variables (or a local `.env`). Only
 Cartesia keys; video needs Tavus keys.
 """
 
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Always load THIS module's own .env (the file sitting next to this one),
+# regardless of the working directory uvicorn is launched from.
+_ENV_FILE = str(Path(__file__).resolve().parent / ".env")
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=_ENV_FILE, extra="ignore")
 
     # ── LLM (OpenAI SDK) ─────────────────────────────────────────────────────
     OPENAI_API_KEY: str = ""
@@ -24,6 +30,20 @@ class Settings(BaseSettings):
     TAVUS_API_KEY: str = ""
     TAVUS_REPLICA_ID: str = "r9fa0878977a"           # Olivia - Office stock replica
     TAVUS_PERSONA_ID: str = "p526ecdcfdef"           # Interviewer persona
+
+    # ── Video avatar interview (optional, Anam — economical alternative) ──────
+    # Real-time avatar over WebRTC (the frontend uses @anam-ai/js-sdk); this
+    # backend only mints a short-lived session token. Anam's built-in LLM drives
+    # the interview from the systemPrompt (Option A) — the default ANAM_LLM_ID is
+    # Anam's built-in OpenAI GPT-4.1-mini, so no separate LLM is needed.
+    # Defaults below are Anam's stock "Cara" avatar + voice. Verify / override
+    # via GET /v1/avatars, /v1/voices, /v1/llms?includeDefaults=true on your account.
+    ANAM_API_KEY: str = ""
+    ANAM_AVATAR_ID: str = "30fa96d0-26c4-4e55-94a0-517025942e18"
+    ANAM_VOICE_ID: str = "6bfbe25a-979d-40f3-a92b-5394170af54b"
+    ANAM_LLM_ID: str = "0934d97d-0c3a-4f33-91b0-5e136a0ef466"   # built-in GPT-4.1-mini
+    ANAM_AVATAR_MODEL: str = "cara-3"
+    ANAM_NAME: str = "Olivia"
 
     # ── Database ─────────────────────────────────────────────────────────────
     # The module owns ONE table (`interview_preps`). Point this at your Postgres

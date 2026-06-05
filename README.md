@@ -11,7 +11,7 @@ summary); it does the rest.
 |------|--------------|-------------------|
 | **Prep** | Generates a Q&A bank (technical, behavioral, situational, cultural, system-design, coding), salary/company research, a 7-day study plan, and an AI coach chat. | OpenAI |
 | **Voice** | Real-time spoken mock interview over WebSocket: speaks questions, transcribes answers, scores each, produces a hire-probability report. | OpenAI + **Deepgram** (STT) + **Cartesia** (TTS) |
-| **Video** | Tavus avatar ("Olivia") conducts the interview, seeded with the same questions. | OpenAI + **Tavus** |
+| **Video** | A photorealistic avatar ("Olivia") conducts the interview, seeded with the same questions. Choose a provider: **Tavus** (hosted iframe) or **Anam** (WebRTC SDK — cheaper per minute, with an in-UI avatar/voice picker). | **Tavus** *or* **Anam** |
 
 Prep works with only an OpenAI key. Voice and Video are optional and degrade
 gracefully if their keys are missing.
@@ -30,6 +30,7 @@ llm.py          OpenAI SDK adapter (mimics the old .ainvoke interface)
 agent.py        prep generation (4 parallel LLM calls) + coach chat
 voice.py        voice interview WebSocket endpoint
 tavus.py        Tavus video session helpers
+anam.py         Anam video session token + avatar/voice catalogue proxy
 routes.py       REST router (/interview/*)
 auth.py         ← PLUGGABLE AUTH: replace 2 functions with your own
 log.py          stdlib logging shim (structlog-compatible)
@@ -102,9 +103,13 @@ to the `anonymous` owner).
 | `DEEPGRAM_API_KEY` | voice | – | STT |
 | `CARTESIA_API_KEY` | voice | – | TTS |
 | `CARTESIA_VOICE_ID` | – | (a default voice) | Cartesia voice id |
-| `TAVUS_API_KEY` | video | – | Tavus avatar |
+| `TAVUS_API_KEY` | video (Tavus) | – | Tavus avatar |
 | `TAVUS_REPLICA_ID` | – | (Olivia stock) | Tavus replica |
 | `TAVUS_PERSONA_ID` | – | (interviewer) | Tavus persona |
+| `ANAM_API_KEY` | video (Anam) | – | Anam real-time avatar (separate subscription from Tavus) |
+| `ANAM_AVATAR_ID` / `ANAM_VOICE_ID` | – | stock "Cara" | Default avatar/voice (or pick in the UI) |
+| `ANAM_LLM_ID` | – | GPT-4.1-mini | Anam built-in LLM that drives the interview (Option A) |
+| `ANAM_AVATAR_MODEL` / `ANAM_NAME` | – | `cara-3` / `Olivia` | Avatar model + interviewer name |
 | `INTERVIEW_AUTH_DISABLED` | – | `false` | Bypass auth (dev only) |
 | `INTERVIEW_JWT_SECRET` / `INTERVIEW_JWT_ALGORITHM` | – | – | Only for the default JWT shim |
 
@@ -168,6 +173,26 @@ Embed `conversation_url` in an iframe. `503` if Tavus isn't configured.
 ### `GET /interview/tavus-status/{conversation_id}` → `200`
 `{ "ended": true|false, "status": "active|ended|..." }` — poll to detect end.
 
+### `POST /interview/{prep_id}/anam-session` → `200`
+Mints a short-lived **Anam** session token seeded with this prep's questions.
+Optional body `{ "avatar_id": "...", "voice_id": "..." }` overrides the defaults
+(used by the picker).
+```jsonc
+{ "session_token": "ey…", "expires_in": 3600,
+  "job_title": "...", "company": "...", "total_questions": 8 }
+```
+The frontend hands `session_token` to `@anam-ai/js-sdk` (`createClient` →
+`streamToVideoElement`). Anam's built-in LLM runs the conversation; detect the
+end via the `INTERVIEW_COMPLETE` transcript marker or the SDK's
+`CONNECTION_CLOSED` event. `503` if Anam isn't configured.
+
+### `GET /interview/anam/avatars` · `GET /interview/anam/voices` → `200`
+Proxy Anam's catalogue for the picker (keeps the API key server-side):
+- avatars → `{ "avatars": [{ "id", "displayName", "imageUrl" }] }`
+- voices  → `{ "voices": [{ "id", "displayName", "gender", "country" }] }`
+
+`503` if Anam isn't configured.
+
 ---
 
 ## WebSocket contract — voice interview
@@ -218,7 +243,11 @@ for each generated section, an opaque nullable `owner_id`, `status`, and
 
 ## Frontend
 
-The original React UI (prep dashboard, voice overlay, Tavus overlay) lives in
-`frontend/` once ported. Because the API + WebSocket contracts above are fully
-documented, you can also build your own UI in any framework — the backend is
-framework-agnostic.
+The React UI (prep dashboard, voice overlay, Tavus + Anam video overlays, and
+the Anam avatar/voice picker) lives in `frontend/` — see `frontend/README.md`.
+Because the API + WebSocket contracts above are fully documented, you can also
+build your own UI in any framework — the backend is framework-agnostic.
+
+> **Video provider choice:** Tavus needs only a backend key (the frontend just
+> embeds an iframe URL). Anam additionally needs the `@anam-ai/js-sdk` peer
+> dependency on the frontend (it streams over WebRTC into a `<video>` you own).

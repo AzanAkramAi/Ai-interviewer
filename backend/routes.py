@@ -7,12 +7,14 @@ Endpoints (all mounted under `/interview`):
   POST /interview/{prep_id}/chat           → chat with the AI coach
   POST /interview/{prep_id}/tavus-session  → start a Tavus video interview
   GET  /interview/tavus-status/{conv_id}   → poll Tavus conversation status
+  POST /interview/{prep_id}/anam-session   → start an Anam video interview (mint token)
 """
 
 import asyncio
 import json
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,6 +24,7 @@ from .log import get_logger
 from .models import InterviewPrep
 from .schemas import InterviewChatRequest, PrepareRequest, PrepResponse
 from . import tavus as tavus_service
+from . import anam as anam_service
 
 logger = get_logger()
 
@@ -252,3 +255,40 @@ async def get_tavus_conversation_status(
     owner_id: str = Depends(get_owner_id),
 ):
     return await tavus_service.conversation_status(conversation_id)
+
+
+class AnamSessionBody(BaseModel):
+    """Optional avatar / voice overrides from the picker."""
+    avatar_id: str | None = None
+    voice_id: str | None = None
+
+
+@router.post("/{prep_id}/anam-session")
+async def create_anam_session(
+    prep_id: str,
+    body: AnamSessionBody | None = None,
+    db: AsyncSession = Depends(get_db),
+    owner_id: str = Depends(get_owner_id),
+):
+    """Mint an Anam session token (frontend opens the WebRTC stream via the SDK)."""
+    result = await db.execute(select(InterviewPrep).where(InterviewPrep.id == prep_id))
+    prep = result.scalar_one_or_none()
+    if not prep or (prep.owner_id and prep.owner_id != owner_id):
+        raise HTTPException(status_code=404, detail="Interview prep not found")
+    return await anam_service.create_session(
+        prep,
+        avatar_id=body.avatar_id if body else None,
+        voice_id=body.voice_id if body else None,
+    )
+
+
+@router.get("/anam/avatars")
+async def list_anam_avatars(owner_id: str = Depends(get_owner_id)):
+    """List available Anam avatars (for the picker). 503 if Anam isn't configured."""
+    return {"avatars": await anam_service.list_avatars()}
+
+
+@router.get("/anam/voices")
+async def list_anam_voices(owner_id: str = Depends(get_owner_id)):
+    """List available Anam voices (for the picker). 503 if Anam isn't configured."""
+    return {"voices": await anam_service.list_voices()}
