@@ -29,7 +29,10 @@ class Settings(BaseSettings):
     # ── Video avatar interview (optional, Tavus) ─────────────────────────────
     TAVUS_API_KEY: str = ""
     TAVUS_REPLICA_ID: str = "r9fa0878977a"           # Olivia - Office stock replica
-    TAVUS_PERSONA_ID: str = "p526ecdcfdef"           # Interviewer persona
+    # Optional + account-specific: an invalid persona_id makes Tavus return 400.
+    # Leave empty to use Tavus's default persona (the interview is still driven
+    # by the conversational_context + custom_greeting we send).
+    TAVUS_PERSONA_ID: str = ""
 
     # ── Video avatar interview (optional, Anam — economical alternative) ──────
     # Real-time avatar over WebRTC (the frontend uses @anam-ai/js-sdk); this

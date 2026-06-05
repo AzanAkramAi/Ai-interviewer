@@ -98,6 +98,25 @@ async def create_conversation(prep: InterviewPrep) -> dict:
         f"REMAINING QUESTIONS:\n{questions_block}"
     )
 
+    payload = {
+        "replica_id": settings.TAVUS_REPLICA_ID,
+        "conversation_name": f"Interview: {job_title} at {company}",
+        "conversational_context": conversational_context,
+        "custom_greeting": custom_greeting,
+        "properties": {
+            "max_call_duration": 1800,
+            "enable_recording": False,
+            "enable_closed_captions": False,
+            "language": "english",
+        },
+    }
+    # persona_id is OPTIONAL and account-specific — an id from another account
+    # returns 400 "Invalid persona_id". Only send it when configured; otherwise
+    # Tavus uses its default persona (the interview is still driven by the
+    # conversational_context + custom_greeting above).
+    if settings.TAVUS_PERSONA_ID:
+        payload["persona_id"] = settings.TAVUS_PERSONA_ID
+
     async with httpx.AsyncClient(timeout=20.0) as client:
         resp = await client.post(
             f"{TAVUS_BASE}/conversations",
@@ -105,19 +124,7 @@ async def create_conversation(prep: InterviewPrep) -> dict:
                 "x-api-key": settings.TAVUS_API_KEY,
                 "Content-Type": "application/json",
             },
-            json={
-                "replica_id": settings.TAVUS_REPLICA_ID,
-                "persona_id": settings.TAVUS_PERSONA_ID,
-                "conversation_name": f"Interview: {job_title} at {company}",
-                "conversational_context": conversational_context,
-                "custom_greeting": custom_greeting,
-                "properties": {
-                    "max_call_duration": 1800,
-                    "enable_recording": False,
-                    "enable_closed_captions": False,
-                    "language": "english",
-                },
-            },
+            json=payload,
         )
 
     if resp.status_code not in (200, 201):
